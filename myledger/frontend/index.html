@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>仪表盘 - MyLedger</title>
+    <link rel="stylesheet" href="css/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+</head>
+<body>
+    <div class="app-layout">
+        <aside class="sidebar" id="sidebar"></aside>
+        <main class="main-content">
+            <div class="page-header">
+                <h1>📊 仪表盘</h1>
+                <p>欢迎回来，查看你的财务状况概览</p>
+            </div>
+
+            <!-- 月度总览卡片 -->
+            <div class="stat-cards" id="overview-cards">
+                <div class="stat-card income">
+                    <div class="label">本月收入</div>
+                    <div class="value" id="ov-income">¥0.00</div>
+                    <div class="sub">共 <span id="ov-income-count">0</span> 笔</div>
+                </div>
+                <div class="stat-card expense">
+                    <div class="label">本月支出</div>
+                    <div class="value" id="ov-expense">¥0.00</div>
+                    <div class="sub">日均 ¥<span id="ov-avg">0.00</span></div>
+                </div>
+                <div class="stat-card balance">
+                    <div class="label">本月结余</div>
+                    <div class="value" id="ov-balance">¥0.00</div>
+                    <div class="sub">共 <span id="ov-count">0</span> 笔账单</div>
+                </div>
+            </div>
+
+            <!-- 图表区域 -->
+            <div class="charts-grid">
+                <div class="card">
+                    <h3 style="margin-bottom:16px">📈 月度收支趋势</h3>
+                    <div class="chart-container" id="trend-chart"></div>
+                </div>
+                <div class="card">
+                    <h3 style="margin-bottom:16px">🍩 本月支出分类占比</h3>
+                    <div class="chart-container" id="pie-chart"></div>
+                </div>
+            </div>
+
+            <!-- 快捷操作 -->
+            <div class="card" style="margin-top:20px">
+                <h3 style="margin-bottom:16px">⚡ 快捷操作</h3>
+                <div style="display:flex;gap:12px;flex-wrap:wrap">
+                    <button class="btn btn-primary" onclick="window.location.href='bills.html?action=add'">➕ 记一笔</button>
+                    <button class="btn btn-outline" onclick="window.location.href='bills.html'">📝 查看账单</button>
+                    <button class="btn btn-outline" onclick="window.location.href='analysis.html'">📈 详细分析</button>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script src="js/api.js"></script>
+    <script src="js/auth.js"></script>
+    <script>
+        requireAuth();
+
+        let trendChart, pieChart;
+
+        async function init() {
+            renderSidebar();
+            await Promise.all([loadOverview(), loadTrend(), loadPie()]);
+        }
+
+        async function loadOverview() {
+            try {
+                const data = await AnalysisAPI.overview();
+                document.getElementById('ov-income').textContent = formatMoney(data.total_income);
+                document.getElementById('ov-expense').textContent = formatMoney(data.total_expense);
+                document.getElementById('ov-balance').textContent = formatMoney(data.balance);
+                document.getElementById('ov-avg').textContent = data.avg_daily_expense.toFixed(2);
+                document.getElementById('ov-count').textContent = data.bill_count;
+            } catch (e) {
+                console.error('加载概览失败:', e);
+            }
+        }
+
+        async function loadTrend() {
+            try {
+                const data = await AnalysisAPI.monthlyTrend(12);
+                trendChart = echarts.init(document.getElementById('trend-chart'));
+                trendChart.setOption({
+                    tooltip: { trigger: 'axis' },
+                    legend: { data: ['收入', '支出', '结余'], bottom: 0 },
+                    grid: { left: '3%', right: '4%', bottom: '12%', top: '5%', containLabel: true },
+                    xAxis: { type: 'category', data: data.map(d => d.month), axisLabel: { rotate: 30 } },
+                    yAxis: { type: 'value' },
+                    series: [
+                        {
+                            name: '收入', type: 'bar', data: data.map(d => d.income),
+                            itemStyle: { color: '#10B981', borderRadius: [4,4,0,0] }
+                        },
+                        {
+                            name: '支出', type: 'bar', data: data.map(d => d.expense),
+                            itemStyle: { color: '#EF4444', borderRadius: [4,4,0,0] }
+                        },
+                        {
+                            name: '结余', type: 'line', data: data.map(d => d.balance),
+                            lineStyle: { color: '#4F46E5', width: 2 },
+                            itemStyle: { color: '#4F46E5' },
+                            smooth: true
+                        }
+                    ]
+                });
+            } catch (e) {
+                console.error('加载趋势失败:', e);
+            }
+        }
+
+        async function loadPie() {
+            try {
+                const data = await AnalysisAPI.categoryPie();
+                pieChart = echarts.init(document.getElementById('pie-chart'));
+                pieChart.setOption({
+                    tooltip: { trigger: 'item', formatter: '{b}: ¥{c} ({d}%)' },
+                    legend: { type: 'scroll', orient: 'vertical', right: 10, top: 20, bottom: 20 },
+                    series: [{
+                        type: 'pie',
+                        radius: ['40%', '70%'],
+                        center: ['40%', '50%'],
+                        avoidLabelOverlap: false,
+                        itemStyle: { borderRadius: 6, borderColor: '#fff', borderWidth: 2 },
+                        label: { show: false },
+                        emphasis: { label: { show: true, fontSize: 14, fontWeight: 'bold' } },
+                        data: data.map(d => ({
+                            value: d.amount,
+                            name: d.category_name,
+                            itemStyle: d.category_color ? { color: d.category_color } : {}
+                        }))
+                    }]
+                });
+            } catch (e) {
+                console.error('加载饼图失败:', e);
+            }
+        }
+
+        window.addEventListener('resize', () => {
+            trendChart?.resize();
+            pieChart?.resize();
+        });
+
+        init();
+    </script>
+</body>
+</html>

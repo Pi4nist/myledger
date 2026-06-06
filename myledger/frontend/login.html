@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>登录 - MyLedger</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="login-page">
+    <div class="login-card">
+        <h1>💰 MyLedger</h1>
+        <p class="subtitle">个人记账本 · 消费分析平台</p>
+
+        <div class="login-tabs">
+            <button id="tab-login" class="active" onclick="switchTab('login')">登录</button>
+            <button id="tab-register" onclick="switchTab('register')">注册</button>
+        </div>
+
+        <!-- 登录表单 -->
+        <form id="login-form" onsubmit="handleLogin(event)">
+            <div class="form-group">
+                <label>用户名</label>
+                <input type="text" class="form-input" id="login-username" required placeholder="请输入用户名">
+            </div>
+            <div class="form-group">
+                <label>密码</label>
+                <input type="password" class="form-input" id="login-password" required placeholder="请输入密码">
+            </div>
+            <button type="submit" class="btn btn-primary" style="width:100%">登 录</button>
+        </form>
+
+        <!-- 注册表单 -->
+        <form id="register-form" style="display:none" onsubmit="handleRegister(event)">
+            <div class="form-group">
+                <label>用户名</label>
+                <input type="text" class="form-input" id="reg-username" required placeholder="请输入用户名" minlength="3">
+            </div>
+            <div class="form-group">
+                <label>昵称</label>
+                <input type="text" class="form-input" id="reg-nickname" placeholder="选填">
+            </div>
+            <div class="form-group">
+                <label>密码</label>
+                <input type="password" class="form-input" id="reg-password" required placeholder="请输入密码" minlength="6">
+            </div>
+            <div class="form-group">
+                <label>确认密码</label>
+                <input type="password" class="form-input" id="reg-password2" required placeholder="请再次输入密码" minlength="6">
+            </div>
+            <button type="submit" class="btn btn-primary" style="width:100%">注 册</button>
+        </form>
+
+        <div id="login-error" style="color:var(--expense);font-size:14px;margin-top:12px;display:none;text-align:center"></div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script src="js/api.js"></script>
+    <script src="js/auth.js"></script>
+    <script>
+        // 如果已登录，直接跳转
+        if (isLoggedIn()) {
+            window.location.href = '/index.html';
+        }
+
+        function switchTab(tab) {
+            document.getElementById('tab-login').classList.toggle('active', tab === 'login');
+            document.getElementById('tab-register').classList.toggle('active', tab === 'register');
+            document.getElementById('login-form').style.display = tab === 'login' ? 'block' : 'none';
+            document.getElementById('register-form').style.display = tab === 'register' ? 'block' : 'none';
+            document.getElementById('login-error').style.display = 'none';
+        }
+
+        function showError(msg) {
+            const el = document.getElementById('login-error');
+            el.textContent = msg;
+            el.style.display = 'block';
+        }
+
+        async function handleLogin(e) {
+            e.preventDefault();
+            const username = document.getElementById('login-username').value;
+            const password = document.getElementById('login-password').value;
+
+            try {
+                const res = await AuthAPI.login({ username, password });
+                setToken(res.access_token);
+                // 获取用户信息
+                const user = await UserAPI.getMe();
+                localStorage.setItem('user', JSON.stringify(user));
+                window.location.href = '/index.html';
+            } catch (err) {
+                showError(err.message);
+            }
+        }
+
+        async function handleRegister(e) {
+            e.preventDefault();
+            const username = document.getElementById('reg-username').value;
+            const nickname = document.getElementById('reg-nickname').value;
+            const password = document.getElementById('reg-password').value;
+            const password2 = document.getElementById('reg-password2').value;
+
+            if (password !== password2) {
+                showError('两次密码输入不一致');
+                return;
+            }
+
+            try {
+                const res = await AuthAPI.register({ username, password, nickname: nickname || undefined });
+                setToken(res.access_token);
+                const user = await UserAPI.getMe();
+                localStorage.setItem('user', JSON.stringify(user));
+                window.location.href = '/index.html';
+            } catch (err) {
+                showError(err.message);
+            }
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>个人设置 - MyLedger</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <div class="app-layout">
+        <aside class="sidebar" id="sidebar"></aside>
+        <main class="main-content">
+            <div class="page-header">
+                <h1>⚙️ 个人设置</h1>
+                <p>管理你的账户信息和预算设置</p>
+            </div>
+
+            <div class="card" style="max-width:600px">
+                <!-- 基本信息 -->
+                <div class="settings-section">
+                    <h3>基本信息</h3>
+                    <form id="profile-form" onsubmit="handleProfileUpdate(event)">
+                        <div class="form-group">
+                            <label>用户名</label>
+                            <input type="text" class="form-input" id="set-username" disabled>
+                            <span style="font-size:12px;color:var(--text-muted)">用户名不可修改</span>
+                        </div>
+                        <div class="form-group">
+                            <label>昵称</label>
+                            <input type="text" class="form-input" id="set-nickname" maxlength="50">
+                        </div>
+                        <div class="form-group">
+                            <label>月度预算 (元)</label>
+                            <input type="number" class="form-input" id="set-budget" step="0.01" min="0" placeholder="0.00">
+                            <span style="font-size:12px;color:var(--text-muted)">设置每月总支出预算上限</span>
+                        </div>
+                        <button type="submit" class="btn btn-primary">保存修改</button>
+                    </form>
+                </div>
+
+                <!-- 修改密码 -->
+                <div class="settings-section">
+                    <h3>修改密码</h3>
+                    <form id="password-form" onsubmit="handlePasswordChange(event)">
+                        <div class="form-group">
+                            <label>原密码</label>
+                            <input type="password" class="form-input" id="old-password" required>
+                        </div>
+                        <div class="form-group">
+                            <label>新密码</label>
+                            <input type="password" class="form-input" id="new-password" required minlength="6">
+                        </div>
+                        <div class="form-group">
+                            <label>确认新密码</label>
+                            <input type="password" class="form-input" id="new-password2" required minlength="6">
+                        </div>
+                        <button type="submit" class="btn btn-primary">修改密码</button>
+                    </form>
+                </div>
+
+                <!-- 账号操作 -->
+                <div class="settings-section">
+                    <h3>账号操作</h3>
+                    <button class="btn btn-danger" onclick="handleLogout()">退出登录</button>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script src="js/api.js"></script>
+    <script src="js/auth.js"></script>
+    <script>
+        requireAuth();
+
+        async function init() {
+            renderSidebar();
+            await loadProfile();
+        }
+
+        async function loadProfile() {
+            try {
+                const user = await UserAPI.getMe();
+                document.getElementById('set-username').value = user.username;
+                document.getElementById('set-nickname').value = user.nickname || '';
+                document.getElementById('set-budget').value = user.monthly_budget || '';
+                localStorage.setItem('user', JSON.stringify(user));
+            } catch (e) {
+                showToast(e.message, 'error');
+            }
+        }
+
+        async function handleProfileUpdate(e) {
+            e.preventDefault();
+            const data = {
+                nickname: document.getElementById('set-nickname').value || null,
+                monthly_budget: parseFloat(document.getElementById('set-budget').value) || 0,
+            };
+
+            try {
+                await UserAPI.updateMe(data);
+                showToast('个人信息已更新');
+                loadProfile();
+            } catch (e) {
+                showToast(e.message, 'error');
+            }
+        }
+
+        async function handlePasswordChange(e) {
+            e.preventDefault();
+            const oldPwd = document.getElementById('old-password').value;
+            const newPwd = document.getElementById('new-password').value;
+            const newPwd2 = document.getElementById('new-password2').value;
+
+            if (newPwd !== newPwd2) {
+                showToast('两次新密码输入不一致', 'error');
+                return;
+            }
+
+            try {
+                await UserAPI.changePassword({ old_password: oldPwd, new_password: newPwd });
+                showToast('密码修改成功');
+                document.getElementById('password-form').reset();
+            } catch (e) {
+                showToast(e.message, 'error');
+            }
+        }
+
+        init();
+    </script>
+</body>
+</html>

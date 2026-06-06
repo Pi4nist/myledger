@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>账单管理 - MyLedger</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <div class="app-layout">
+        <aside class="sidebar" id="sidebar"></aside>
+        <main class="main-content">
+            <div class="page-header">
+                <h1>📝 账单管理</h1>
+                <p>记录和管理你的每一笔收支</p>
+            </div>
+
+            <!-- 筛选栏 -->
+            <div class="filter-bar">
+                <div class="form-group">
+                    <label>类型</label>
+                    <select class="form-select" id="filter-type" onchange="loadBills()">
+                        <option value="">全部</option>
+                        <option value="expense">支出</option>
+                        <option value="income">收入</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>分类</label>
+                    <select class="form-select" id="filter-category" onchange="loadBills()">
+                        <option value="">全部分类</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>开始日期</label>
+                    <input type="date" class="form-input" id="filter-start" onchange="loadBills()">
+                </div>
+                <div class="form-group">
+                    <label>结束日期</label>
+                    <input type="date" class="form-input" id="filter-end" onchange="loadBills()">
+                </div>
+                <div class="form-group">
+                    <label>关键词</label>
+                    <input type="text" class="form-input" id="filter-keyword" placeholder="搜索备注..." oninput="debounceLoad()">
+                </div>
+                <button class="btn btn-primary" onclick="openAddModal()">➕ 记一笔</button>
+            </div>
+
+            <!-- 账单表格 -->
+            <div class="card">
+                <div class="table-container">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>日期</th>
+                                <th>类型</th>
+                                <th>分类</th>
+                                <th>金额</th>
+                                <th>备注</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="bills-tbody">
+                            <tr><td colspan="6" class="empty-state">加载中...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="pagination" id="pagination"></div>
+            </div>
+        </main>
+    </div>
+
+    <!-- 新增/编辑弹窗 -->
+    <div class="modal-overlay" id="bill-modal">
+        <div class="modal">
+            <div class="modal-header">
+                <h3 id="modal-title">记一笔</h3>
+                <button class="modal-close" onclick="closeModal()">&times;</button>
+            </div>
+            <form id="bill-form" onsubmit="handleSubmit(event)">
+                <input type="hidden" id="bill-id">
+                <div class="form-group">
+                    <label>类型</label>
+                    <select class="form-select" id="bill-type" required onchange="onTypeChange()">
+                        <option value="expense">支出</option>
+                        <option value="income">收入</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>金额</label>
+                    <input type="number" class="form-input" id="bill-amount" required step="0.01" min="0.01" placeholder="0.00">
+                </div>
+                <div class="form-group">
+                    <label>分类</label>
+                    <select class="form-select" id="bill-category" required></select>
+                </div>
+                <div class="form-group">
+                    <label>日期</label>
+                    <input type="date" class="form-input" id="bill-date" required>
+                </div>
+                <div class="form-group">
+                    <label>备注</label>
+                    <input type="text" class="form-input" id="bill-note" placeholder="添加备注（选填）" maxlength="200">
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline" onclick="closeModal()">取消</button>
+                    <button type="submit" class="btn btn-primary">保存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script src="js/api.js"></script>
+    <script src="js/auth.js"></script>
+    <script>
+        requireAuth();
+
+        let currentPage = 1;
+        let totalPages = 1;
+        let debounceTimer = null;
+
+        function debounceLoad() {
+            clearTimeout(debounceTimer);
+            debounceTimer = setTimeout(() => loadBills(), 400);
+        }
+
+        async function init() {
+            renderSidebar();
+            await loadCategories();
+            document.getElementById('bill-date').value = getToday();
+            await loadBills();
+            // 检查 URL 参数
+            const params = new URLSearchParams(window.location.search);
+            if (params.get('action') === 'add') openAddModal();
+        }
+
+        async function loadCategories() {
+            try {
+                const cats = await CategoryAPI.list();
+                const typeSelect = document.getElementById('bill-type').value;
+                const filtered = typeSelect ? cats.filter(c => c.type === typeSelect) : cats;
+
+                // 填充筛选分类下拉
+                const filterCat = document.getElementById('filter-category');
+                filterCat.innerHTML = '<option value="">全部分类</option>';
+                cats.forEach(c => {
+                    filterCat.innerHTML += `<option value="${c.id}">${c.icon || ''} ${c.name}</option>`;
+                });
+
+                // 填充弹窗分类下拉
+                updateModalCategories(cats);
+            } catch (e) {
+                console.error('加载分类失败:', e);
+            }
+        }
+
+        function updateModalCategories(cats) {
+            const type = document.getElementById('bill-type').value;
+            const filtered = cats.filter(c => c.type === type);
+            const sel = document.getElementById('bill-category');
+            sel.innerHTML = filtered.map(c =>
+                `<option value="${c.id}">${c.icon || ''} ${c.name}</option>`
+            ).join('');
+        }
+
+        function onTypeChange() {
+            CategoryAPI.list().then(cats => updateModalCategories(cats));
+        }
+
+        async function loadBills(page = 1) {
+            currentPage = page;
+            const params = {
+                page,
+                page_size: 20,
+                type: document.getElementById('filter-type').value || null,
+                category_id: document.getElementById('filter-category').value || null,
+                start_date: document.getElementById('filter-start').value || null,
+                end_date: document.getElementById('filter-end').value || null,
+                keyword: document.getElementById('filter-keyword').value || null,
+            };
+
+            try {
+                const data = await BillAPI.list(params);
+                totalPages = data.total_pages;
+                renderBills(data.items);
+                renderPagination();
+            } catch (e) {
+                showToast(e.message, 'error');
+            }
+        }
+
+        function renderBills(items) {
+            const tbody = document.getElementById('bills-tbody');
+            if (items.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6"><div class="empty-state"><div class="icon">📭</div><h3>暂无账单</h3><p>点击"记一笔"开始记录吧</p></div></td></tr>';
+                return;
+            }
+            tbody.innerHTML = items.map(b => `
+                <tr>
+                    <td>${formatDate(b.bill_date)}</td>
+                    <td><span class="badge badge-${b.type}">${b.type === 'income' ? '收入' : '支出'}</span></td>
+                    <td>
+                        <span class="category-tag">
+                            ${b.category_icon || ''} ${b.category_name || '未知'}
+                        </span>
+                    </td>
+                    <td class="amount-${b.type}">${b.type === 'income' ? '+' : '-'}${formatMoney(b.amount)}</td>
+                    <td>${b.note || '-'}</td>
+                    <td>
+                        <button class="btn btn-outline btn-sm" onclick="openEditModal(${b.id})">✏️</button>
+                        <button class="btn btn-danger btn-sm" onclick="deleteBill(${b.id})">🗑️</button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function renderPagination() {
+            const container = document.getElementById('pagination');
+            if (totalPages <= 1) {
+                container.innerHTML = '';
+                return;
+            }
+            let html = '';
+            html += `<button onclick="loadBills(1)" ${currentPage === 1 ? 'disabled' : ''}>首页</button>`;
+            html += `<button onclick="loadBills(${currentPage - 1})" ${currentPage === 1 ? 'disabled' : ''}>上一页</button>`;
+
+            const start = Math.max(1, currentPage - 2);
+            const end = Math.min(totalPages, currentPage + 2);
+            for (let i = start; i <= end; i++) {
+                html += `<button onclick="loadBills(${i})" class="${i === currentPage ? 'active' : ''}">${i}</button>`;
+            }
+
+            html += `<button onclick="loadBills(${currentPage + 1})" ${currentPage === totalPages ? 'disabled' : ''}>下一页</button>`;
+            html += `<button onclick="loadBills(${totalPages})" ${currentPage === totalPages ? 'disabled' : ''}>末页</button>`;
+            html += `<span class="page-info">第 ${currentPage}/${totalPages} 页</span>`;
+            container.innerHTML = html;
+        }
+
+        function openAddModal() {
+            document.getElementById('modal-title').textContent = '记一笔';
+            document.getElementById('bill-id').value = '';
+            document.getElementById('bill-form').reset();
+            document.getElementById('bill-type').value = 'expense';
+            document.getElementById('bill-date').value = getToday();
+            onTypeChange();
+            document.getElementById('bill-modal').classList.add('show');
+        }
+
+        async function openEditModal(id) {
+            try {
+                const bill = await BillAPI.get(id);
+                document.getElementById('modal-title').textContent = '编辑账单';
+                document.getElementById('bill-id').value = bill.id;
+                document.getElementById('bill-type').value = bill.type;
+                document.getElementById('bill-amount').value = bill.amount;
+                document.getElementById('bill-date').value = bill.bill_date;
+                document.getElementById('bill-note').value = bill.note || '';
+
+                const cats = await CategoryAPI.list();
+                updateModalCategories(cats);
+                document.getElementById('bill-category').value = bill.category_id;
+                document.getElementById('bill-modal').classList.add('show');
+            } catch (e) {
+                showToast(e.message, 'error');
+            }
+        }
+
+        function closeModal() {
+            document.getElementById('bill-modal').classList.remove('show');
+        }
+
+        async function handleSubmit(e) {
+            e.preventDefault();
+            const id = document.getElementById('bill-id').value;
+            const data = {
+                type: document.getElementById('bill-type').value,
+                amount: parseFloat(document.getElementById('bill-amount').value),
+                category_id: parseInt(document.getElementById('bill-category').value),
+                bill_date: document.getElementById('bill-date').value,
+                note: document.getElementById('bill-note').value || null,
+            };
+
+            try {
+                if (id) {
+                    await BillAPI.update(parseInt(id), data);
+                    showToast('账单已更新');
+                } else {
+                    await BillAPI.create(data);
+                    showToast('账单已添加');
+                }
+                closeModal();
+                loadBills(currentPage);
+            } catch (e) {
+                showToast(e.message, 'error');
+            }
+        }
+
+        async function deleteBill(id) {
+            if (!confirm('确定要删除这笔账单吗？')) return;
+            try {
+                await BillAPI.delete(id);
+                showToast('账单已删除');
+                loadBills(currentPage);
+            } catch (e) {
+                showToast(e.message, 'error');
+            }
+        }
+
+        init();
+    </script>
+</body>
+</html>

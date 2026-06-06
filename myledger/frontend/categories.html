@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>分类管理 - MyLedger</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <div class="app-layout">
+        <aside class="sidebar" id="sidebar"></aside>
+        <main class="main-content">
+            <div class="page-header" style="display:flex;align-items:center;justify-content:space-between">
+                <div>
+                    <h1>📂 分类管理</h1>
+                    <p>管理系统预设和自定义收支分类</p>
+                </div>
+                <button class="btn btn-primary" onclick="openAddModal()">➕ 新建分类</button>
+            </div>
+
+            <!-- 支出分类 -->
+            <div class="card" style="margin-bottom:20px">
+                <h3 style="margin-bottom:16px;color:var(--expense)">📤 支出分类</h3>
+                <div class="category-grid" id="expense-categories"></div>
+            </div>
+
+            <!-- 收入分类 -->
+            <div class="card">
+                <h3 style="margin-bottom:16px;color:var(--income)">📥 收入分类</h3>
+                <div class="category-grid" id="income-categories"></div>
+            </div>
+        </main>
+    </div>
+
+    <!-- 新建/编辑弹窗 -->
+    <div class="modal-overlay" id="cat-modal">
+        <div class="modal">
+            <div class="modal-header">
+                <h3 id="cat-modal-title">新建分类</h3>
+                <button class="modal-close" onclick="closeCatModal()">&times;</button>
+            </div>
+            <form id="cat-form" onsubmit="handleCatSubmit(event)">
+                <input type="hidden" id="cat-id">
+                <div class="form-group">
+                    <label>类型</label>
+                    <select class="form-select" id="cat-type" required>
+                        <option value="expense">支出</option>
+                        <option value="income">收入</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>分类名称</label>
+                    <input type="text" class="form-input" id="cat-name" required placeholder="如：宠物用品" maxlength="30">
+                </div>
+                <div class="form-group">
+                    <label>图标 (Emoji)</label>
+                    <input type="text" class="form-input" id="cat-icon" placeholder="如：🐱" maxlength="10">
+                </div>
+                <div class="form-group">
+                    <label>颜色</label>
+                    <input type="color" class="form-input" id="cat-color" value="#4F46E5" style="height:40px;padding:4px">
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline" onclick="closeCatModal()">取消</button>
+                    <button type="submit" class="btn btn-primary">保存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script src="js/api.js"></script>
+    <script src="js/auth.js"></script>
+    <script>
+        requireAuth();
+
+        async function init() {
+            renderSidebar();
+            await loadCategories();
+        }
+
+        async function loadCategories() {
+            try {
+                const cats = await CategoryAPI.list();
+                const expense = cats.filter(c => c.type === 'expense');
+                const income = cats.filter(c => c.type === 'income');
+                renderCategoryGrid('expense-categories', expense);
+                renderCategoryGrid('income-categories', income);
+            } catch (e) {
+                showToast(e.message, 'error');
+            }
+        }
+
+        function renderCategoryGrid(containerId, categories) {
+            const container = document.getElementById(containerId);
+            if (categories.length === 0) {
+                container.innerHTML = '<div class="empty-state"><p>暂无分类</p></div>';
+                return;
+            }
+            container.innerHTML = categories.map(c => `
+                <div class="category-item">
+                    <div class="icon">${c.icon || '📌'}</div>
+                    <div class="info">
+                        <div class="name">${c.name}</div>
+                        <div class="type">${c.is_preset ? '系统预设' : '自定义'}</div>
+                    </div>
+                    ${!c.is_preset ? `
+                    <div class="actions">
+                        <button class="btn btn-outline btn-sm" onclick="openEditModal(${c.id}, '${c.name}', '${c.type}', '${c.icon || ''}', '${c.color || '#4F46E5'}')">✏️</button>
+                        <button class="btn btn-danger btn-sm" onclick="deleteCategory(${c.id})">🗑️</button>
+                    </div>
+                    ` : '<span style="font-size:12px;color:var(--text-muted)">🔒</span>'}
+                </div>
+            `).join('');
+        }
+
+        function openAddModal() {
+            document.getElementById('cat-modal-title').textContent = '新建分类';
+            document.getElementById('cat-id').value = '';
+            document.getElementById('cat-form').reset();
+            document.getElementById('cat-color').value = '#4F46E5';
+            document.getElementById('cat-modal').classList.add('show');
+        }
+
+        function openEditModal(id, name, type, icon, color) {
+            document.getElementById('cat-modal-title').textContent = '编辑分类';
+            document.getElementById('cat-id').value = id;
+            document.getElementById('cat-type').value = type;
+            document.getElementById('cat-name').value = name;
+            document.getElementById('cat-icon').value = icon;
+            document.getElementById('cat-color').value = color || '#4F46E5';
+            document.getElementById('cat-modal').classList.add('show');
+        }
+
+        function closeCatModal() {
+            document.getElementById('cat-modal').classList.remove('show');
+        }
+
+        async function handleCatSubmit(e) {
+            e.preventDefault();
+            const id = document.getElementById('cat-id').value;
+            const data = {
+                name: document.getElementById('cat-name').value,
+                type: document.getElementById('cat-type').value,
+                icon: document.getElementById('cat-icon').value || null,
+                color: document.getElementById('cat-color').value || null,
+            };
+
+            try {
+                if (id) {
+                    await CategoryAPI.update(parseInt(id), data);
+                    showToast('分类已更新');
+                } else {
+                    await CategoryAPI.create(data);
+                    showToast('分类已创建');
+                }
+                closeCatModal();
+                loadCategories();
+            } catch (e) {
+                showToast(e.message, 'error');
+            }
+        }
+
+        async function deleteCategory(id) {
+            if (!confirm('确定要删除这个分类吗？')) return;
+            try {
+                await CategoryAPI.delete(id);
+                showToast('分类已删除');
+                loadCategories();
+            } catch (e) {
+                showToast(e.message, 'error');
+            }
+        }
+
+        init();
+    </script>
+</body>
+</html>

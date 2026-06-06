@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>分析面板 - MyLedger</title>
+    <link rel="stylesheet" href="css/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+</head>
+<body>
+    <div class="app-layout">
+        <aside class="sidebar" id="sidebar"></aside>
+        <main class="main-content">
+            <div class="page-header" style="display:flex;align-items:center;justify-content:space-between">
+                <div>
+                    <h1>📈 分析面板</h1>
+                    <p>深入了解你的消费习惯和财务趋势</p>
+                </div>
+                <div class="form-group" style="margin-bottom:0">
+                    <input type="month" class="form-input" id="analysis-month" onchange="refreshAll()" style="width:180px">
+                </div>
+            </div>
+
+            <!-- 月度总览 -->
+            <div class="summary-row" id="summary-row">
+                <div class="summary-card income-card">
+                    <div class="label">📥 本月收入</div>
+                    <div class="value" id="s-income">¥0.00</div>
+                </div>
+                <div class="summary-card expense-card">
+                    <div class="label">📤 本月支出</div>
+                    <div class="value" id="s-expense">¥0.00</div>
+                </div>
+                <div class="summary-card balance-card">
+                    <div class="label">💰 本月结余</div>
+                    <div class="value" id="s-balance">¥0.00</div>
+                </div>
+            </div>
+
+            <!-- 图表 -->
+            <div class="charts-grid">
+                <div class="card full-width">
+                    <h3 style="margin-bottom:16px">📈 近12个月收支趋势</h3>
+                    <div class="chart-container" id="trend-chart" style="height:380px"></div>
+                </div>
+                <div class="card">
+                    <h3 style="margin-bottom:16px">🍩 支出分类占比</h3>
+                    <div class="chart-container" id="pie-chart"></div>
+                </div>
+                <div class="card">
+                    <h3 style="margin-bottom:16px">🏆 消费排行榜</h3>
+                    <div class="chart-container" id="ranking-chart"></div>
+                </div>
+                <div class="card">
+                    <h3 style="margin-bottom:16px">📅 日消费热力图</h3>
+                    <div class="chart-container" id="heatmap-chart"></div>
+                </div>
+                <div class="card">
+                    <h3 style="margin-bottom:16px">📊 环比分析</h3>
+                    <div id="comparison-content" style="padding:20px 0"></div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script src="js/api.js"></script>
+    <script src="js/auth.js"></script>
+    <script>
+        requireAuth();
+
+        const charts = {};
+        let currentMonth = getCurrentMonth();
+
+        function getChart(domId) {
+            if (charts[domId]) {
+                charts[domId].dispose();
+            }
+            charts[domId] = echarts.init(document.getElementById(domId));
+            return charts[domId];
+        }
+
+        async function init() {
+            renderSidebar();
+            document.getElementById('analysis-month').value = currentMonth;
+            await refreshAll();
+        }
+
+        async function refreshAll() {
+            currentMonth = document.getElementById('analysis-month').value || getCurrentMonth();
+            const [y, m] = currentMonth.split('-');
+            await Promise.all([
+                loadSummary(),
+                loadTrend(),
+                loadPie(),
+                loadRanking(),
+                loadHeatmap(parseInt(y), parseInt(m)),
+                loadComparison(),
+            ]);
+        }
+
+        async function loadSummary() {
+            try {
+                const data = await AnalysisAPI.overview(currentMonth);
+                document.getElementById('s-income').textContent = formatMoney(data.total_income);
+                document.getElementById('s-expense').textContent = formatMoney(data.total_expense);
+                document.getElementById('s-balance').textContent = formatMoney(data.balance);
+            } catch (e) { console.error(e); }
+        }
+
+        async function loadTrend() {
+            try {
+                const data = await AnalysisAPI.monthlyTrend(12);
+                const chart = getChart('trend-chart');
+                chart.setOption({
+                    tooltip: { trigger: 'axis' },
+                    legend: { data: ['收入', '支出', '结余'], bottom: 0 },
+                    grid: { left: '3%', right: '4%', bottom: '12%', top: '5%', containLabel: true },
+                    xAxis: { type: 'category', data: data.map(d => d.month) },
+                    yAxis: { type: 'value' },
+                    series: [
+                        { name: '收入', type: 'bar', data: data.map(d => d.income), itemStyle: { color: '#10B981', borderRadius: [4,4,0,0] } },
+                        { name: '支出', type: 'bar', data: data.map(d => d.expense), itemStyle: { color: '#EF4444', borderRadius: [4,4,0,0] } },
+                        { name: '结余', type: 'line', data: data.map(d => d.balance), lineStyle: { color: '#4F46E5', width: 2 }, itemStyle: { color: '#4F46E5' }, smooth: true }
+                    ]
+                });
+            } catch (e) { console.error(e); }
+        }
+
+        async function loadPie() {
+            try {
+                const data = await AnalysisAPI.categoryPie(currentMonth);
+                const chart = getChart('pie-chart');
+                chart.setOption({
+                    tooltip: { trigger: 'item', formatter: '{b}: ¥{c} ({d}%)' },
+                    legend: { type: 'scroll', orient: 'vertical', right: 5, top: 20, bottom: 20, textStyle: { fontSize: 11 } },
+                    series: [{
+                        type: 'pie', radius: ['45%', '75%'], center: ['35%', '50%'],
+                        itemStyle: { borderRadius: 4, borderColor: '#fff', borderWidth: 2 },
+                        label: { show: false },
+                        emphasis: { label: { show: true, fontSize: 13, fontWeight: 'bold' } },
+                        data: data.map(d => ({ value: d.amount, name: d.category_name, itemStyle: d.category_color ? { color: d.category_color } : {} }))
+                    }]
+                });
+            } catch (e) { console.error(e); }
+        }
+
+        async function loadRanking() {
+            try {
+                const data = await AnalysisAPI.ranking(currentMonth, 10);
+                const chart = getChart('ranking-chart');
+                const names = data.map(d => d.category_name).reverse();
+                const amounts = data.map(d => d.total_amount).reverse();
+                const colors = data.map(d => d.category_color || '#4F46E5').reverse();
+
+                chart.setOption({
+                    tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, formatter: p => `${p[0].name}: ${formatMoney(p[0].value)}` },
+                    grid: { left: '3%', right: '10%', bottom: '3%', top: '3%', containLabel: true },
+                    xAxis: { type: 'value', axisLabel: { formatter: v => '¥' + (v/1000).toFixed(0) + 'k' } },
+                    yAxis: { type: 'category', data: names, axisLabel: { fontSize: 11 } },
+                    series: [{
+                        type: 'bar', data: amounts.map((v, i) => ({ value: v, itemStyle: { color: colors[i], borderRadius: [0,4,4,0] } })),
+                        label: { show: true, position: 'right', formatter: p => formatMoney(p.value), fontSize: 10 }
+                    }]
+                });
+            } catch (e) { console.error(e); }
+        }
+
+        async function loadHeatmap(year, month) {
+            try {
+                const data = await AnalysisAPI.dailyHeatmap(year, month);
+                const chart = getChart('heatmap-chart');
+
+                // 生成该月所有日期
+                const daysInMonth = new Date(year, month, 0).getDate();
+                const dateMap = {};
+                data.forEach(d => { dateMap[d.date] = d.amount; });
+
+                const maxAmount = Math.max(...data.map(d => d.amount), 1);
+                const values = [];
+                for (let d = 1; d <= daysInMonth; d++) {
+                    const dateStr = `${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+                    values.push([d, dateMap[dateStr] || 0]);
+                }
+
+                chart.setOption({
+                    tooltip: {
+                        formatter: p => {
+                            const d = `${year}-${String(month).padStart(2, '0')}-${String(p.data[0]).padStart(2, '0')}`;
+                            return `${d}<br/>消费: ${formatMoney(p.data[1])}`;
+                        }
+                    },
+                    grid: { left: '8%', right: '5%', top: '5%', bottom: '5%' },
+                    xAxis: {
+                        type: 'category', data: values.map(v => `${v[0]}日`),
+                        axisLabel: { interval: 4, fontSize: 10 }
+                    },
+                    yAxis: { type: 'value', show: false, max: maxAmount * 1.1 },
+                    series: [{
+                        type: 'bar',
+                        data: values,
+                        itemStyle: {
+                            color: p => {
+                                const ratio = p.data[1] / maxAmount;
+                                const colors = ['#EEF2FF', '#C7D2FE', '#A5B4FC', '#818CF8', '#6366F1', '#4F46E5'];
+                                const idx = Math.min(Math.floor(ratio * (colors.length - 1)), colors.length - 1);
+                                return colors[idx];
+                            },
+                            borderRadius: [3, 3, 0, 0]
+                        },
+                        barMaxWidth: 20
+                    }]
+                });
+            } catch (e) { console.error(e); }
+        }
+
+        async function loadComparison() {
+            try {
+                const data = await AnalysisAPI.comparison(currentMonth);
+                const container = document.getElementById('comparison-content');
+
+                const renderItem = (label, d, isIncome) => {
+                    const cls = d.change_amount >= 0 ? (isIncome ? 'income' : 'expense') : (isIncome ? 'expense' : 'income');
+                    const arrow = d.change_amount >= 0 ? '↑' : '↓';
+                    return `
+                        <div style="margin-bottom:20px">
+                            <div style="font-weight:600;margin-bottom:8px">${label}</div>
+                            <div style="display:flex;justify-content:space-between;font-size:14px;margin-bottom:4px">
+                                <span style="color:var(--text-secondary)">本月</span>
+                                <span style="font-weight:600">${formatMoney(d.current_amount)}</span>
+                            </div>
+                            <div style="display:flex;justify-content:space-between;font-size:14px;margin-bottom:4px">
+                                <span style="color:var(--text-secondary)">上月</span>
+                                <span>${formatMoney(d.previous_amount)}</span>
+                            </div>
+                            <div style="display:flex;justify-content:space-between;font-size:14px">
+                                <span style="color:var(--text-secondary)">环比变化</span>
+                                <span style="color:var(--${cls});font-weight:600">${arrow} ${formatMoney(Math.abs(d.change_amount))} (${d.change_percentage}%)</span>
+                            </div>
+                        </div>
+                    `;
+                };
+
+                container.innerHTML = `
+                    <div style="padding:0 16px">
+                        ${renderItem('📥 收入环比', data.income, true)}
+                        <hr style="border:none;border-top:1px solid var(--border);margin:16px 0">
+                        ${renderItem('📤 支出环比', data.expense, false)}
+                    </div>
+                `;
+            } catch (e) { console.error(e); }
+        }
+
+        window.addEventListener('resize', () => {
+            Object.values(charts).forEach(c => c.resize());
+        });
+
+        init();
+    </script>
+</body>
+</html>
