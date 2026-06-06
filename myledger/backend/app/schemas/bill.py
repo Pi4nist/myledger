@@ -1,4 +1,6 @@
 from datetime import date, datetime
+from typing import List, Optional
+
 from pydantic import BaseModel
 
 
@@ -7,15 +9,15 @@ class BillCreate(BaseModel):
     type: str  # 'income' or 'expense'
     amount: float
     bill_date: date
-    note: str | None = None
+    note: Optional[str] = None
 
 
 class BillUpdate(BaseModel):
-    category_id: int | None = None
-    type: str | None = None
-    amount: float | None = None
-    bill_date: date | None = None
-    note: str | None = None
+    category_id: Optional[int] = None
+    type: Optional[str] = None
+    amount: Optional[float] = None
+    bill_date: Optional[date] = None
+    note: Optional[str] = None
 
 
 class BillResponse(BaseModel):
@@ -25,19 +27,19 @@ class BillResponse(BaseModel):
     type: str
     amount: float
     bill_date: date
-    note: str | None = None
+    note: Optional[str] = None
     created_at: datetime
     updated_at: datetime
-    category_name: str | None = None
-    category_icon: str | None = None
-    category_color: str | None = None
+    category_name: Optional[str] = None
+    category_icon: Optional[str] = None
+    category_color: Optional[str] = None
 
     class Config:
         from_attributes = True
 
 
 class BillListResponse(BaseModel):
-    items: list[BillResponse]
+    items: List[BillResponse]
     total: int
     page: int
     page_size: int
@@ -47,8 +49,8 @@ class BillListResponse(BaseModel):
 class BillQueryParams(BaseModel):
     page: int = 1
     page_size: int = 20
-    type: str | None = None  # 'income' / 'expense'
-    category_id: int | None = None
-    start_date: date | None = None
-    end_date: date | None = None
-    keyword: str | None = None
+    type: Optional[str] = None  # 'income' / 'expense'
+    category_id: Optional[int] = None
+    start_date: Optional[date] = None
+    end_date: Optional[date] = None
+    keyword: Optional[str] = None

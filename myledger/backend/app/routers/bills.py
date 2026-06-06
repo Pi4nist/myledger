@@ -1,4 +1,5 @@
 import math
+from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, status, Query
 from sqlalchemy.orm import Session, joinedload
 
@@ -38,11 +39,11 @@ def _bill_to_response(bill: Bill) -> BillResponse:
 def list_bills(
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
-    type: str | None = Query(None, description="income / expense"),
-    category_id: int | None = None,
-    start_date: str | None = None,
-    end_date: str | None = None,
-    keyword: str | None = None,
+    type: Optional[str] = Query(None, description="income / expense"),
+    category_id: Optional[int] = None,
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+    keyword: Optional[str] = None,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):

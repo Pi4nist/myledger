@@ -1,3 +1,5 @@
+from typing import List, Optional
+
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
@@ -26,7 +28,7 @@ router = APIRouter(prefix="/api/analysis", tags=["数据分析"])
 
 @router.get("/overview", response_model=OverviewResponse)
 def overview(
-    month: str | None = Query(None, description="月份，如 2026-06，默认本月"),
+    month: Optional[str] = Query(None, description="月份，如 2026-06，默认本月"),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -34,9 +36,9 @@ def overview(
     return get_overview(db, current_user.id, month)
 
 
-@router.get("/category-pie", response_model=list[CategoryPieItem])
+@router.get("/category-pie", response_model=List[CategoryPieItem])
 def category_pie(
-    month: str | None = Query(None, description="月份，默认本月"),
+    month: Optional[str] = Query(None, description="月份，默认本月"),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -44,7 +46,7 @@ def category_pie(
     return get_category_pie(db, current_user.id, month)
 
 
-@router.get("/monthly-trend", response_model=list[MonthlyTrendItem])
+@router.get("/monthly-trend", response_model=List[MonthlyTrendItem])
 def monthly_trend(
     months: int = Query(12, ge=1, le=24, description="月份数量"),
     current_user: User = Depends(get_current_user),
@@ -54,10 +56,10 @@ def monthly_trend(
     return get_monthly_trend(db, current_user.id, months)
 
 
-@router.get("/daily-heatmap", response_model=list[DailyHeatmapItem])
+@router.get("/daily-heatmap", response_model=List[DailyHeatmapItem])
 def daily_heatmap(
-    year: int | None = Query(None),
-    month: int | None = Query(None),
+    year: Optional[int] = Query(None),
+    month: Optional[int] = Query(None),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -65,9 +67,9 @@ def daily_heatmap(
     return get_daily_heatmap(db, current_user.id, year, month)
 
 
-@router.get("/ranking", response_model=list[RankingItem])
+@router.get("/ranking", response_model=List[RankingItem])
 def ranking(
-    month: str | None = Query(None),
+    month: Optional[str] = Query(None),
     top_n: int = Query(10, ge=1, le=50),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -78,7 +80,7 @@ def ranking(
 
 @router.get("/comparison", response_model=ComparisonResponse)
 def comparison(
-    month: str | None = Query(None),
+    month: Optional[str] = Query(None),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):

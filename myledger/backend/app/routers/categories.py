@@ -1,3 +1,5 @@
+from typing import List, Optional
+
 from fastapi import APIRouter, Depends, HTTPException, status, Query
 from sqlalchemy.orm import Session
 
@@ -10,9 +12,9 @@ from app.utils.dependencies import get_current_user
 router = APIRouter(prefix="/api/categories", tags=["分类"])
 
 
-@router.get("", response_model=list[CategoryResponse])
+@router.get("", response_model=List[CategoryResponse])
 def list_categories(
-    type: str | None = Query(None, description="income / expense"),
+    type: Optional[str] = Query(None, description="income / expense"),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):

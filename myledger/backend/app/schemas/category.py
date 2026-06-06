@@ -1,28 +1,30 @@
+from typing import Optional
+
 from pydantic import BaseModel
 
 
 class CategoryCreate(BaseModel):
     name: str
     type: str  # 'income' / 'expense'
-    icon: str | None = None
-    color: str | None = None
+    icon: Optional[str] = None
+    color: Optional[str] = None
 
 
 class CategoryUpdate(BaseModel):
-    name: str | None = None
-    icon: str | None = None
-    color: str | None = None
-    sort_order: int | None = None
+    name: Optional[str] = None
+    icon: Optional[str] = None
+    color: Optional[str] = None
+    sort_order: Optional[int] = None
 
 
 class CategoryResponse(BaseModel):
     id: int
     name: str
     type: str
-    icon: str | None = None
-    color: str | None = None
+    icon: Optional[str] = None
+    color: Optional[str] = None
     is_preset: bool
-    user_id: int | None = None
+    user_id: Optional[int] = None
     sort_order: int
 
     class Config:

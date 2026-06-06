@@ -1,3 +1,5 @@
+from typing import Optional
+
 from pydantic import BaseModel
 
 
@@ -14,14 +16,14 @@ class LoginRequest(BaseModel):
 class RegisterRequest(BaseModel):
     username: str
     password: str
-    nickname: str | None = None
+    nickname: Optional[str] = None
 
 
 class UserResponse(BaseModel):
     id: int
     username: str
-    nickname: str | None = None
-    avatar_url: str | None = None
+    nickname: Optional[str] = None
+    avatar_url: Optional[str] = None
     monthly_budget: float
 
     class Config:
@@ -29,9 +31,9 @@ class UserResponse(BaseModel):
 
 
 class UserUpdateRequest(BaseModel):
-    nickname: str | None = None
-    avatar_url: str | None = None
-    monthly_budget: float | None = None
+    nickname: Optional[str] = None
+    avatar_url: Optional[str] = None
+    monthly_budget: Optional[float] = None
 
 
 class PasswordChangeRequest(BaseModel):

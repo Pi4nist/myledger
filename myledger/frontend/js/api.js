@@ -2,7 +2,8 @@
  * API 请求封装模块
  */
 
-const API_BASE = 'http://localhost:8000';
+// 前后端同端口部署，API 路径直接使用 /api 前缀
+const API_BASE = '/api';
 
 // ========== Token 管理 ==========
 function getToken() {
@@ -53,16 +54,16 @@ async function apiRequest(method, path, body = null) {
 
 // ========== 认证 API ==========
 const AuthAPI = {
-    register: (data) => apiRequest('POST', '/api/auth/register', data),
-    login: (data) => apiRequest('POST', '/api/auth/login', data),
-    logout: () => apiRequest('POST', '/api/auth/logout'),
+    register: (data) => apiRequest('POST', '/auth/register', data),
+    login: (data) => apiRequest('POST', '/auth/login', data),
+    logout: () => apiRequest('POST', '/auth/logout'),
 };
 
 // ========== 用户 API ==========
 const UserAPI = {
-    getMe: () => apiRequest('GET', '/api/users/me'),
-    updateMe: (data) => apiRequest('PUT', '/api/users/me', data),
-    changePassword: (data) => apiRequest('PUT', '/api/users/me/password', data),
+    getMe: () => apiRequest('GET', '/users/me'),
+    updateMe: (data) => apiRequest('PUT', '/users/me', data),
+    changePassword: (data) => apiRequest('PUT', '/users/me/password', data),
 };
 
 // ========== 账单 API ==========
@@ -72,43 +73,43 @@ const BillAPI = {
         Object.entries(params).forEach(([k, v]) => {
             if (v !== null && v !== undefined && v !== '') qs.set(k, v);
         });
-        return apiRequest('GET', `/api/bills?${qs.toString()}`);
+        return apiRequest('GET', `/bills?${qs.toString()}`);
     },
-    create: (data) => apiRequest('POST', '/api/bills', data),
-    get: (id) => apiRequest('GET', `/api/bills/${id}`),
-    update: (id, data) => apiRequest('PUT', `/api/bills/${id}`, data),
-    delete: (id) => apiRequest('DELETE', `/api/bills/${id}`),
+    create: (data) => apiRequest('POST', '/bills', data),
+    get: (id) => apiRequest('GET', `/bills/${id}`),
+    update: (id, data) => apiRequest('PUT', `/bills/${id}`, data),
+    delete: (id) => apiRequest('DELETE', `/bills/${id}`),
 };
 
 // ========== 分类 API ==========
 const CategoryAPI = {
     list: (type = null) => {
         const qs = type ? `?type=${type}` : '';
-        return apiRequest('GET', `/api/categories${qs}`);
+        return apiRequest('GET', `/categories${qs}`);
     },
-    create: (data) => apiRequest('POST', '/api/categories', data),
-    update: (id, data) => apiRequest('PUT', `/api/categories/${id}`, data),
-    delete: (id) => apiRequest('DELETE', `/api/categories/${id}`),
+    create: (data) => apiRequest('POST', '/categories', data),
+    update: (id, data) => apiRequest('PUT', `/categories/${id}`, data),
+    delete: (id) => apiRequest('DELETE', `/categories/${id}`),
 };
 
 // ========== 分析 API ==========
 const AnalysisAPI = {
     overview: (month = null) => {
         const qs = month ? `?month=${month}` : '';
-        return apiRequest('GET', `/api/analysis/overview${qs}`);
+        return apiRequest('GET', `/analysis/overview${qs}`);
     },
     categoryPie: (month = null) => {
         const qs = month ? `?month=${month}` : '';
-        return apiRequest('GET', `/api/analysis/category-pie${qs}`);
+        return apiRequest('GET', `/analysis/category-pie${qs}`);
     },
-    monthlyTrend: (months = 12) => apiRequest('GET', `/api/analysis/monthly-trend?months=${months}`),
-    dailyHeatmap: (year, month) => apiRequest('GET', `/api/analysis/daily-heatmap?year=${year}&month=${month}`),
+    monthlyTrend: (months = 12) => apiRequest('GET', `/analysis/monthly-trend?months=${months}`),
+    dailyHeatmap: (year, month) => apiRequest('GET', `/analysis/daily-heatmap?year=${year}&month=${month}`),
     ranking: (month = null, topN = 10) => {
         const qs = month ? `?month=${month}&top_n=${topN}` : `?top_n=${topN}`;
-        return apiRequest('GET', `/api/analysis/ranking${qs}`);
+        return apiRequest('GET', `/analysis/ranking${qs}`);
     },
     comparison: (month = null) => {
         const qs = month ? `?month=${month}` : '';
-        return apiRequest('GET', `/api/analysis/comparison${qs}`);
+        return apiRequest('GET', `/analysis/comparison${qs}`);
     },
 };

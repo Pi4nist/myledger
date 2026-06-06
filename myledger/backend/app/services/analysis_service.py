@@ -1,6 +1,7 @@
 """数据分析服务层 — 使用 Pandas + NumPy 进行统计分析"""
 from datetime import date, timedelta
 from calendar import monthrange
+from typing import Dict, List, Optional
 
 import pandas as pd
 import numpy as np
@@ -46,7 +47,7 @@ def _get_bills_df(db: Session, user_id: int) -> pd.DataFrame:
     return df
 
 
-def _get_category_map(db: Session, user_id: int) -> dict[int, dict]:
+def _get_category_map(db: Session, user_id: int) -> Dict[int, dict]:
     """获取分类 ID -> 分类信息映射"""
     cats = (
         db.query(Category)
@@ -61,7 +62,7 @@ def _get_category_map(db: Session, user_id: int) -> dict[int, dict]:
 
 # ==================== 月度总览 ====================
 
-def get_overview(db: Session, user_id: int, month: str | None = None) -> OverviewResponse:
+def get_overview(db: Session, user_id: int, month: Optional[str] = None) -> OverviewResponse:
     """获取月度收支总览"""
     df = _get_bills_df(db, user_id)
     cat_map = _get_category_map(db, user_id)
@@ -100,7 +101,7 @@ def get_overview(db: Session, user_id: int, month: str | None = None) -> Overvie
 
 # ==================== 分类占比饼图 ====================
 
-def get_category_pie(db: Session, user_id: int, month: str | None = None) -> list[CategoryPieItem]:
+def get_category_pie(db: Session, user_id: int, month: Optional[str] = None) -> List[CategoryPieItem]:
     """获取支出分类占比"""
     df = _get_bills_df(db, user_id)
     cat_map = _get_category_map(db, user_id)
@@ -134,7 +135,7 @@ def get_category_pie(db: Session, user_id: int, month: str | None = None) -> lis
 
 # ==================== 月度趋势图 ====================
 
-def get_monthly_trend(db: Session, user_id: int, months: int = 12) -> list[MonthlyTrendItem]:
+def get_monthly_trend(db: Session, user_id: int, months: int = 12) -> List[MonthlyTrendItem]:
     """获取近 N 个月收支趋势"""
     df = _get_bills_df(db, user_id)
     if df.empty:
@@ -173,7 +174,7 @@ def get_monthly_trend(db: Session, user_id: int, months: int = 12) -> list[Month
 
 # ==================== 日消费热力图 ====================
 
-def get_daily_heatmap(db: Session, user_id: int, year: int | None = None, month: int | None = None) -> list[DailyHeatmapItem]:
+def get_daily_heatmap(db: Session, user_id: int, year: Optional[int] = None, month: Optional[int] = None) -> List[DailyHeatmapItem]:
     """获取日消费热力图数据"""
     df = _get_bills_df(db, user_id)
     today = date.today()
@@ -210,7 +211,7 @@ def get_daily_heatmap(db: Session, user_id: int, year: int | None = None, month:
 
 # ==================== 排行榜 ====================
 
-def get_ranking(db: Session, user_id: int, month: str | None = None, top_n: int = 10) -> list[RankingItem]:
+def get_ranking(db: Session, user_id: int, month: Optional[str] = None, top_n: int = 10) -> List[RankingItem]:
     """获取消费排行榜（分类维度）"""
     df = _get_bills_df(db, user_id)
     cat_map = _get_category_map(db, user_id)
@@ -249,7 +250,7 @@ def get_ranking(db: Session, user_id: int, month: str | None = None, top_n: int 
 
 # ==================== 同比环比 ====================
 
-def get_comparison(db: Session, user_id: int, current_month: str | None = None) -> ComparisonResponse:
+def get_comparison(db: Session, user_id: int, current_month: Optional[str] = None) -> ComparisonResponse:
     """获取收支同比环比数据"""
     df = _get_bills_df(db, user_id)
 
